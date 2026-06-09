@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="vi" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chiếc Hộp Bí Mật</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Baloo 2', cursive; }
+    .box-container {
+      perspective: 800px;
+    }
+    .box {
+      transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+      transform-style: preserve-3d;
+    }
+    .box.opened {
+      transform: rotateX(-20deg) scale(0.9);
+    }
+    .box-lid {
+      transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+      transform-origin: top center;
+    }
+    .box.opened .box-lid {
+      transform: rotateX(-110deg);
+    }
+    .reveal-content {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 0.5s ease 0.6s;
+    }
+    .box.opened ~ .reveal-content,
+    .revealed .reveal-content {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+    .float-anim { animation: float 3s ease-in-out infinite; }
+    @keyframes sparkle {
+      0%, 100% { opacity: 0.3; transform: scale(0.8); }
+      50% { opacity: 1; transform: scale(1.2); }
+    }
+    .sparkle { animation: sparkle 2s ease-in-out infinite; }
+    .hint-btn {
+      transition: all 0.2s;
+    }
+    .hint-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+    }
+    .answer-option {
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .answer-option:hover {
+      transform: scale(1.03);
+    }
+    .answer-option.correct {
+      background: #10b981 !important;
+      color: white !important;
+      border-color: #059669 !important;
+    }
+    .answer-option.wrong {
+      background: #ef4444 !important;
+      color: white !important;
+      border-color: #dc2626 !important;
+    }
+    .progress-dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      transition: all 0.3s;
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ <script src="/_sdk/telemetry_sdk.js"></script></head>
+ <body class="h-full">
+  <div id="app" class="h-full w-full overflow-auto" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);"><!-- Stars background -->
+   <div class="fixed inset-0 pointer-events-none overflow-hidden" id="stars"></div><!-- Main Content -->
+   <div class="relative z-10 flex flex-col items-center justify-center min-h-full p-4"><!-- Title -->
+    <h1 id="title-text" class="text-3xl md:text-4xl font-extrabold text-center mb-2 text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-orange-400 to-pink-500">🎁 Chiếc Hộp Bí Mật</h1>
+    <p class="text-blue-200 text-sm mb-4 text-center">Địa lí 7 – Châu Âu</p><!-- Progress -->
+    <div class="flex gap-2 mb-4" id="progress-bar"></div><!-- Score -->
+    <div class="bg-white/10 backdrop-blur rounded-full px-4 py-1 mb-4 text-yellow-300 font-bold text-sm">
+     ⭐ Điểm: <span id="score">0</span> / <span id="total-q">0</span>
+    </div><!-- Game Area -->
+    <div id="game-area" class="w-full max-w-lg"><!-- Box -->
+     <div class="box-container flex justify-center mb-4">
+      <div id="mystery-box" class="box cursor-pointer float-anim" onclick="openBox()">
+       <svg width="160" height="160" viewbox="0 0 160 160"><!-- Box body --> <rect x="20" y="70" width="120" height="80" rx="8" fill="#e74c3c" stroke="#c0392b" stroke-width="3" /> <rect x="70" y="70" width="20" height="80" fill="#f1c40f" /> <!-- Box lid --> <g class="box-lid">
+         <rect x="15" y="50" width="130" height="25" rx="6" fill="#c0392b" stroke="#96281b" stroke-width="2" />
+         <rect x="70" y="50" width="20" height="25" fill="#f39c12" />
+         <circle cx="80" cy="45" r="12" fill="#f1c40f" stroke="#f39c12" stroke-width="2" />
+        </g> <!-- Sparkles --> <circle cx="30" cy="40" r="3" fill="#f1c40f" class="sparkle" /> <circle cx="130" cy="35" r="2.5" fill="#f1c40f" class="sparkle" style="animation-delay:0.5s" /> <circle cx="80" cy="20" r="2" fill="#fff" class="sparkle" style="animation-delay:1s" />
+       </svg>
+      </div>
+     </div><!-- Clue display -->
+     <div id="clue-area" class="text-center mb-4 hidden">
+      <div class="bg-white/10 backdrop-blur-md rounded-2xl p-5 border border-white/20">
+       <div id="clue-emoji" class="text-6xl mb-2"></div>
+       <div id="clue-text" class="text-white text-lg font-semibold"></div>
+       <div id="clue-hint" class="text-blue-200 text-sm mt-1"></div>
+      </div>
+     </div><!-- Question -->
+     <div id="question-area" class="hidden">
+      <p id="question-text" class="text-white text-center font-bold text-lg mb-3"></p>
+      <div id="answers" class="grid grid-cols-1 gap-2"></div>
+     </div><!-- Hints -->
+     <div id="hint-area" class="flex justify-center gap-2 mt-3 hidden"><button class="hint-btn bg-indigo-500/80 text-white px-3 py-1.5 rounded-full text-xs font-semibold" onclick="showHint()"> 💡 Gợi ý </button>
+     </div><!-- Feedback -->
+     <div id="feedback" class="text-center mt-4 hidden">
+      <div id="feedback-content" class="rounded-2xl p-4 inline-block"></div>
+     </div><!-- Next button -->
+     <div id="next-area" class="text-center mt-4 hidden"><button onclick="nextQuestion()" class="bg-gradient-to-r from-yellow-400 to-orange-500 text-white font-bold px-6 py-2 rounded-full hover:scale-105 transition-transform"> Câu tiếp theo ➡️ </button>
+     </div><!-- End screen -->
+     <div id="end-screen" class="hidden text-center">
+      <div class="bg-white/10 backdrop-blur-md rounded-3xl p-8 border border-white/20">
+       <div class="text-5xl mb-3">
+        🏆
+       </div>
+       <h2 class="text-2xl font-extrabold text-yellow-300 mb-2">Hoàn thành!</h2>
+       <p class="text-white text-lg">Bạn đạt <span id="final-score" class="text-yellow-300 font-bold"></span> điểm</p>
+       <p id="final-msg" class="text-blue-200 mt-2"></p><button onclick="restartGame()" class="mt-4 bg-gradient-to-r from-green-400 to-emerald-500 text-white font-bold px-6 py-2 rounded-full hover:scale-105 transition-transform"> 🔄 Chơi lại </button>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+// Questions about European Geography - Địa lí 7
+const questions = [
+  {
+    emoji: "🌊",
+    clue: "Dòng biển nóng",
+    hint: "Chảy từ vùng nhiệt đới lên phía Bắc Âu",
+    question: "Đây là dòng biển nào giúp Tây Âu và Bắc Âu ấm hơn?",
+    answers: ["Dòng biển Bắc Đại Tây Dương", "Dòng biển Kuroshio", "Dòng biển Peru", "Dòng biển Benguela"],
+    correct: 0,
+    explain: "Dòng biển nóng Bắc Đại Tây Dương làm khí hậu Tây Âu ôn hòa hơn so với các vùng cùng vĩ độ."
+  },
+  {
+    emoji: "🏔️",
+    clue: "Dãy núi trẻ, đỉnh cao nhất 4.808m",
+    hint: "Nằm giữa Pháp, Thụy Sĩ, Ý, Áo...",
+    question: "Đây là dãy núi nào?",
+    answers: ["Dãy Ural", "Dãy Alps", "Dãy Pyrenees", "Dãy Carpat"],
+    correct: 1,
+    explain: "Dãy Alps là dãy núi trẻ lớn nhất châu Âu với đỉnh Mont Blanc cao 4.808m."
+  },
+  {
+    emoji: "🌧️",
+    clue: "Mưa quanh năm, mùa đông ấm, mùa hè mát",
+    hint: "Phổ biến ở Anh, Pháp, Hà Lan...",
+    question: "Đây là kiểu khí hậu nào?",
+    answers: ["Khí hậu địa trung hải", "Khí hậu ôn đới hải dương", "Khí hậu ôn đới lục địa", "Khí hậu cận nhiệt đới"],
+    correct: 1,
+    explain: "Khí hậu ôn đới hải dương có mưa quanh năm, biên độ nhiệt nhỏ nhờ ảnh hưởng của biển."
+  },
+  {
+    emoji: "🫒",
+    clue: "Cây trồng ưa nắng nóng, khô hạn mùa hè",
+    hint: "Phổ biến ở Tây Ban Nha, Ý, Hy Lạp",
+    question: "Cây ô liu gắn với kiểu khí hậu nào?",
+    answers: ["Ôn đới hải dương", "Địa Trung Hải", "Ôn đới lục địa", "Cận cực"],
+    correct: 1,
+    explain: "Khí hậu Địa Trung Hải: hè nóng khô, đông ấm ẩm – thích hợp trồng ô liu, nho, cam."
+  },
+  {
+    emoji: "👴",
+    clue: "Dân số già, tỉ lệ sinh thấp",
+    hint: "Đặc điểm dân số của hầu hết các nước châu Âu",
+    question: "Đây là vấn đề dân số nổi bật nào của châu Âu?",
+    answers: ["Bùng nổ dân số", "Già hóa dân số", "Di cư ồ ạt", "Tỉ lệ tử vong cao"],
+    correct: 1,
+    explain: "Châu Âu có cơ cấu dân số già với tỉ lệ sinh rất thấp, gây thiếu lao động."
+  },
+  {
+    emoji: "🐄",
+    clue: "Đồng cỏ xanh, bò sữa, phô mai nổi tiếng",
+    hint: "Hà Lan, Đan Mạch, Pháp...",
+    question: "Đây là ngành kinh tế nào phát triển ở Tây Âu?",
+    answers: ["Trồng trọt lúa nước", "Chăn nuôi bò sữa", "Khai thác gỗ", "Đánh bắt cá"],
+    correct: 1,
+    explain: "Chăn nuôi bò sữa rất phát triển ở Tây Âu nhờ đồng cỏ tự nhiên và khí hậu ôn đới hải dương."
+  },
+  {
+    emoji: "🏭",
+    clue: "Nơi khởi đầu cách mạng công nghiệp",
+    hint: "Quốc gia đảo ở Tây Âu",
+    question: "Cách mạng công nghiệp bắt đầu từ quốc gia nào?",
+    answers: ["Pháp", "Đức", "Anh", "Ý"],
+    correct: 2,
+    explain: "Anh là nơi khởi đầu cách mạng công nghiệp vào thế kỷ 18 với ngành dệt và luyện kim."
+  },
+  {
+    emoji: "❄️",
+    clue: "Hồ băng, vịnh hẹp, cực quang",
+    hint: "Na Uy, Thụy Điển, Phần Lan",
+    question: "Đây là đặc điểm của khu vực nào?",
+    answers: ["Nam Âu", "Tây Âu", "Bắc Âu", "Đông Âu"],
+    correct: 2,
+    explain: "Bắc Âu (Scandinavia) nổi tiếng với vịnh hẹp (fjord), hồ băng hà và hiện tượng cực quang."
+  }
+];
+
+let currentQ = 0;
+let score = 0;
+let shuffledQuestions = [];
+let hintUsed = false;
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function initGame() {
+  shuffledQuestions = shuffle(questions);
+  currentQ = 0;
+  score = 0;
+  document.getElementById('score').textContent = '0';
+  document.getElementById('total-q').textContent = shuffledQuestions.length;
+  document.getElementById('end-screen').classList.add('hidden');
+  renderProgress();
+  loadQuestion();
+}
+
+function renderProgress() {
+  const bar = document.getElementById('progress-bar');
+  bar.innerHTML = '';
+  shuffledQuestions.forEach((_, i) => {
+    const dot = document.createElement('div');
+    dot.className = 'progress-dot';
+    dot.style.background = i < currentQ ? '#10b981' : i === currentQ ? '#f59e0b' : 'rgba(255,255,255,0.2)';
+    bar.appendChild(dot);
+  });
+}
+
+function loadQuestion() {
+  hintUsed = false;
+  const box = document.getElementById('mystery-box');
+  box.classList.remove('opened');
+  box.style.pointerEvents = 'auto';
+
+  document.getElementById('clue-area').classList.add('hidden');
+  document.getElementById('question-area').classList.add('hidden');
+  document.getElementById('hint-area').classList.add('hidden');
+  document.getElementById('feedback').classList.add('hidden');
+  document.getElementById('next-area').classList.add('hidden');
+  renderProgress();
+}
+
+function openBox() {
+  const box = document.getElementById('mystery-box');
+  box.classList.add('opened');
+  box.style.pointerEvents = 'none';
+
+  const q = shuffledQuestions[currentQ];
+
+  setTimeout(() => {
+    document.getElementById('clue-emoji').textContent = q.emoji;
+    document.getElementById('clue-text').textContent = q.clue;
+    document.getElementById('clue-hint').textContent = '';
+    document.getElementById('clue-area').classList.remove('hidden');
+
+    setTimeout(() => {
+      document.getElementById('question-text').textContent = q.question;
+      renderAnswers(q);
+      document.getElementById('question-area').classList.remove('hidden');
+      document.getElementById('hint-area').classList.remove('hidden');
+    }, 800);
+  }, 600);
+}
+
+function renderAnswers(q) {
+  const container = document.getElementById('answers');
+  container.innerHTML = '';
+  const colors = ['bg-blue-500/20 border-blue-400/50', 'bg-purple-500/20 border-purple-400/50', 'bg-teal-500/20 border-teal-400/50', 'bg-pink-500/20 border-pink-400/50'];
+  q.answers.forEach((ans, i) => {
+    const btn = document.createElement('button');
+    btn.className = `answer-option w-full text-left px-4 py-3 rounded-xl border-2 ${colors[i]} text-white font-semibold`;
+    btn.textContent = ans;
+    btn.onclick = () => selectAnswer(i);
+    container.appendChild(btn);
+  });
+}
+
+function showHint() {
+  const q = shuffledQuestions[currentQ];
+  document.getElementById('clue-hint').textContent = '💡 ' + q.hint;
+  hintUsed = true;
+}
+
+function selectAnswer(idx) {
+  const q = shuffledQuestions[currentQ];
+  const btns = document.querySelectorAll('.answer-option');
+  btns.forEach(b => b.onclick = null);
+
+  btns[q.correct].classList.add('correct');
+  if (idx !== q.correct) {
+    btns[idx].classList.add('wrong');
+  }
+
+  const isCorrect = idx === q.correct;
+  if (isCorrect) score++;
+  document.getElementById('score').textContent = score;
+
+  const fb = document.getElementById('feedback');
+  const fbc = document.getElementById('feedback-content');
+  fbc.className = `rounded-2xl p-4 inline-block ${isCorrect ? 'bg-green-500/20 border border-green-400/50' : 'bg-red-500/20 border border-red-400/50'}`;
+  fbc.innerHTML = `<p class="text-lg font-bold ${isCorrect ? 'text-green-300' : 'text-red-300'}">${isCorrect ? '🎉 Chính xác!' : '❌ Chưa đúng!'}</p><p class="text-white/80 text-sm mt-1">${q.explain}</p>`;
+  fb.classList.remove('hidden');
+
+  document.getElementById('hint-area').classList.add('hidden');
+  document.getElementById('next-area').classList.remove('hidden');
+}
+
+function nextQuestion() {
+  currentQ++;
+  if (currentQ >= shuffledQuestions.length) {
+    showEnd();
+  } else {
+    loadQuestion();
+  }
+}
+
+function showEnd() {
+  document.getElementById('game-area').querySelectorAll('#clue-area, #question-area, #hint-area, #feedback, #next-area').forEach(el => el.classList.add('hidden'));
+  document.getElementById('mystery-box').classList.add('hidden');
+
+  const pct = Math.round(score / shuffledQuestions.length * 100);
+  document.getElementById('final-score').textContent = `${score}/${shuffledQuestions.length} (${pct}%)`;
+  document.getElementById('final-msg').textContent = pct >= 80 ? '🌟 Xuất sắc! Bạn nắm vững kiến thức châu Âu!' : pct >= 50 ? '👍 Khá tốt! Hãy ôn thêm nhé!' : '📚 Cần ôn tập thêm về châu Âu!';
+  document.getElementById('end-screen').classList.remove('hidden');
+}
+
+function restartGame() {
+  document.getElementById('mystery-box').classList.remove('hidden');
+  initGame();
+}
+
+// Stars
+function createStars() {
+  const c = document.getElementById('stars');
+  for (let i = 0; i < 40; i++) {
+    const s = document.createElement('div');
+    s.style.cssText = `position:absolute;width:${Math.random()*3+1}px;height:${Math.random()*3+1}px;background:white;border-radius:50%;top:${Math.random()*100}%;left:${Math.random()*100}%;opacity:${Math.random()*0.5+0.2};animation:sparkle ${Math.random()*3+2}s ease-in-out infinite;animation-delay:${Math.random()*2}s;`;
+    c.appendChild(s);
+  }
+}
+
+// Element SDK
+const defaultConfig = {
+  game_title: 'Chiếc Hộp Bí Mật',
+  background_color: '#1a1a2e',
+  surface_color: '#ffffff1a',
+  text_color: '#ffffff',
+  primary_action: '#f59e0b',
+  secondary_action: '#6366f1'
+};
+
+window.elementSdk.init({
+  defaultConfig,
+  onConfigChange: async (config) => {
+    const title = config.game_title || defaultConfig.game_title;
+    document.getElementById('title-text').textContent = '🎁 ' + title;
+    document.getElementById('app').style.background = `linear-gradient(135deg, ${config.background_color || defaultConfig.background_color} 0%, #16213e 50%, #0f3460 100%)`;
+  },
+  mapToCapabilities: (config) => ({
+    recolorables: [
+      { get: () => config.background_color || defaultConfig.background_color, set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+      { get: () => config.text_color || defaultConfig.text_color, set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+      { get: () => config.primary_action || defaultConfig.primary_action, set: (v) => { config.primary_action = v; window.elementSdk.setConfig({ primary_action: v }); } },
+    ],
+    borderables: [],
+    fontEditable: undefined,
+    fontSizeable: undefined
+  }),
+  mapToEditPanelValues: (config) => new Map([
+    ["game_title", config.game_title || defaultConfig.game_title]
+  ])
+});
+
+createStars();
+initGame();
+lucide.createIcons();
+</script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a08f3ac4f80c9d0e',t:'MTc4MDk5ODYwMA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
